@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pretext Tooltip Demo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f0f0f;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 60px 20px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+
+    .subtitle {
+      font-size: 15px;
+      color: #888;
+      margin-bottom: 48px;
+    }
+
+    .demo-section {
+      margin-bottom: 48px;
+      text-align: center;
+    }
+
+    .demo-section h2 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #aaa;
+      margin-bottom: 20px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .button-row {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #e0e0e0;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover {
+      background: #252525;
+      border-color: #555;
+    }
+
+    button:focus-visible {
+      outline: 2px solid #6366f1;
+      outline-offset: 2px;
+    }
+
+    .edge-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+      gap: 12px;
+      width: 320px;
+      height: 240px;
+      margin: 0 auto;
+    }
+
+    .edge-grid button {
+      font-size: 12px;
+      padding: 6px 10px;
+    }
+
+    .corner-tl { grid-column: 1; grid-row: 1; }
+    .corner-tc { grid-column: 2; grid-row: 1; }
+    .corner-tr { grid-column: 3; grid-row: 1; }
+    .corner-ml { grid-column: 1; grid-row: 2; }
+    .corner-mc { grid-column: 2; grid-row: 2; }
+    .corner-mr { grid-column: 3; grid-row: 2; }
+    .corner-bl { grid-column: 1; grid-row: 3; }
+    .corner-bc { grid-column: 2; grid-row: 3; }
+    .corner-br { grid-column: 3; grid-row: 3; }
+
+    .info {
+      margin-top: 48px;
+      padding: 20px;
+      background: #161616;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      max-width: 540px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #999;
+    }
+
+    .info code {
+      background: #222;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #ccc;
+    }
+
+    /* Tooltip style override for demo */
+    [role="tooltip"] {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+  </style>
+</head>
+<body>
+  <h1>@shipitandpray/pretext-tooltip</h1>
+  <p class="subtitle">Zero-flash tooltips powered by @chenglou/pretext</p>
+
+  <div id="root"></div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "react": "https://esm.sh/react@19?dev",
+      "react-dom": "https://esm.sh/react-dom@19?dev",
+      "react-dom/client": "https://esm.sh/react-dom@19/client?dev",
+      "react/jsx-runtime": "https://esm.sh/react@19/jsx-runtime?dev",
+      "@chenglou/pretext": "https://esm.sh/@chenglou/pretext@0.0.3?dev"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import React from "react";
+    import { createRoot } from "react-dom/client";
+    import { prepareWithSegments, layoutWithLines } from "@chenglou/pretext";
+
+    // --- Inline the positioner (avoids needing a build step for the demo) ---
+
+    function measureTooltip(content, font, maxWidth, lineHeight, padding) {
+      if (!content) return { width: padding.x * 2, height: padding.y * 2 };
+      const prepared = prepareWithSegments(content, font);
+      const innerMaxWidth = maxWidth - padding.x * 2;
+      const result = layoutWithLines(prepared, innerMaxWidth, lineHeight);
+      const contentWidth = Math.ceil(Math.max(...result.lines.map(l => l.width), 0));
+      return {
+        width: contentWidth + padding.x * 2,
+        height: result.lines.length * lineHeight + padding.y * 2,
+      };
+    }
+
+    function tryPlacement(placement, tw, th, tr, vw, vh, offset) {
+      let x, y;
+      switch (placement) {
+        case "top":    x = tr.left + (tr.width - tw) / 2; y = tr.top - th - offset; break;
+        case "bottom": x = tr.left + (tr.width - tw) / 2; y = tr.bottom + offset; break;
+        case "left":   x = tr.left - tw - offset; y = tr.top + (tr.height - th) / 2; break;
+        case "right":  x = tr.right + offset; y = tr.top + (tr.height - th) / 2; break;
+      }
+      if (x < 0) x = 0;
+      if (x + tw > vw) x = vw - tw;
+      if (y < 0) y = 0;
+      if (y + th > vh) y = vh - th;
+
+      let fits;
+      switch (placement) {
+        case "top":    fits = y + th + offset <= tr.top; break;
+        case "bottom": fits = y >= tr.bottom + offset; break;
+        case "left":   fits = x + tw + offset <= tr.left; break;
+        case "right":  fits = x >= tr.right + offset; break;
+      }
+      return fits ? { x, y } : null;
+    }
+
+    function calculatePosition(content, font, maxWidth, lineHeight, padding, triggerRect, vw, vh, placement, offset) {
+      const { width: tw, height: th } = measureTooltip(content, font, maxWidth, lineHeight, padding);
+      const order = ["top", "bottom", "right", "left"];
+
+      if (placement !== "auto") {
+        const pos = tryPlacement(placement, tw, th, triggerRect, vw, vh, offset);
+        if (pos) return { ...pos, width: tw, height: th, actualPlacement: placement };
+      }
+
+      for (const c of order) {
+        const pos = tryPlacement(c, tw, th, triggerRect, vw, vh, offset);
+        if (pos) return { ...pos, width: tw, height: th, actualPlacement: c };
+      }
+
+      let x = triggerRect.left + (triggerRect.width - tw) / 2;
+      let y = triggerRect.bottom + offset;
+      if (x < 0) x = 0;
+      if (x + tw > vw) x = vw - tw;
+      if (y + th > vh) y = vh - th;
+      return { x, y, width: tw, height: th, actualPlacement: "bottom" };
+    }
+
+    // --- Tooltip component ---
+
+    const { useState, useRef, useCallback, useEffect, cloneElement, createElement: h } = React;
+
+    function Tooltip({ content, placement = "auto", font = "13px Inter", maxWidth = 250, lineHeight = 18, padding = { x: 10, y: 6 }, offset = 8, delay = 200, children }) {
+      const triggerRef = useRef(null);
+      const timerRef = useRef(null);
+      const [pos, setPos] = useState(null);
+
+      const show = useCallback(() => {
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => {
+          const el = triggerRef.current;
+          if (!el) return;
+          const rect = el.getBoundingClientRect();
+          setPos(calculatePosition(content, font, maxWidth, lineHeight, padding, rect, window.innerWidth, window.innerHeight, placement, offset));
+        }, delay);
+      }, [content, font, maxWidth, lineHeight, padding, offset, delay, placement]);
+
+      const hide = useCallback(() => {
+        if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+        setPos(null);
+      }, []);
+
+      useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+
+      const trigger = cloneElement(children, {
+        ref: (node) => { triggerRef.current = node; },
+        onMouseEnter: (e) => { show(); children.props.onMouseEnter?.(e); },
+        onMouseLeave: (e) => { hide(); children.props.onMouseLeave?.(e); },
+        onFocus: (e) => { show(); children.props.onFocus?.(e); },
+        onBlur: (e) => { hide(); children.props.onBlur?.(e); },
+      });
+
+      const tooltipEl = pos ? h("div", {
+        role: "tooltip",
+        "data-placement": pos.actualPlacement,
+        style: {
+          position: "fixed",
+          zIndex: 999999,
+          pointerEvents: "none",
+          boxSizing: "border-box",
+          backgroundColor: "#1a1a1a",
+          color: "#f5f5f5",
+          borderRadius: 6,
+          fontSize: 13,
+          lineHeight: "18px",
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-word",
+          left: pos.x,
+          top: pos.y,
+          width: pos.width,
+          height: pos.height,
+          paddingLeft: padding.x,
+          paddingRight: padding.x,
+          paddingTop: padding.y,
+          paddingBottom: padding.y,
+          fontFamily: font.replace(/^\d+px\s+/, ""),
+        },
+      }, content) : null;
+
+      return h(React.Fragment, null, trigger, tooltipEl);
+    }
+
+    // --- Demo app ---
+
+    function App() {
+      return h("div", null,
+        h("div", { className: "demo-section" },
+          h("h2", null, "Placement"),
+          h("div", { className: "button-row" },
+            h(Tooltip, { content: "Tooltip on top", placement: "top" }, h("button", null, "Top")),
+            h(Tooltip, { content: "Tooltip on bottom", placement: "bottom" }, h("button", null, "Bottom")),
+            h(Tooltip, { content: "Tooltip on left", placement: "left" }, h("button", null, "Left")),
+            h(Tooltip, { content: "Tooltip on right", placement: "right" }, h("button", null, "Right")),
+            h(Tooltip, { content: "Auto placement picks the best side", placement: "auto" }, h("button", null, "Auto")),
+          ),
+        ),
+
+        h("div", { className: "demo-section" },
+          h("h2", null, "Long Content + Wrapping"),
+          h("div", { className: "button-row" },
+            h(Tooltip, { content: "This is a longer tooltip that will wrap to multiple lines because it exceeds the maximum width of 250 pixels." },
+              h("button", null, "Long text")),
+            h(Tooltip, { content: "Short" },
+              h("button", null, "Short text")),
+            h(Tooltip, { content: "Custom max width tooltip with a wider container for more text on a single line.", maxWidth: 400 },
+              h("button", null, "maxWidth=400")),
+          ),
+        ),
+
+        h("div", { className: "demo-section" },
+          h("h2", null, "Auto-Flip Near Edges"),
+          h("div", { className: "edge-grid" },
+            h(Tooltip, { content: "I flip away from the edge" }, h("button", { className: "corner-tl" }, "TL")),
+            h(Tooltip, { content: "I flip away from the edge" }, h("button", { className: "corner-tc" }, "TC")),
+            h(Tooltip, { content: "I flip away from the edge" }, h("button", { className: "corner-tr" }, "TR")),
+            h(Tooltip, { content: "I flip away from the edge" }, h("button", { className: "corner-ml" }, "ML")),
+            h(Tooltip, { content: "Center of the grid" }, h("button", { className: "corner-mc" }, "Center")),
+            h(Tooltip, { content: "I flip away from the edge" }, h("button", { className: "corner-mr" }, "MR")),
+            h(Tooltip, { content: "I flip away from the edge" }, h("button", { className: "corner-bl" }, "BL")),
+            h(Tooltip, { content: "I flip away from the edge" }, h("button", { className: "corner-bc" }, "BC")),
+            h(Tooltip, { content: "I flip away from the edge" }, h("button", { className: "corner-br" }, "BR")),
+          ),
+        ),
+
+        h("div", { className: "demo-section" },
+          h("h2", null, "Custom Delay"),
+          h("div", { className: "button-row" },
+            h(Tooltip, { content: "No delay", delay: 0 }, h("button", null, "0ms")),
+            h(Tooltip, { content: "Default 200ms delay" }, h("button", null, "200ms")),
+            h(Tooltip, { content: "Slow 800ms delay", delay: 800 }, h("button", null, "800ms")),
+          ),
+        ),
+
+        h("div", { className: "info" },
+          h("p", null, "This demo uses ", h("code", null, "@chenglou/pretext"), " to measure text dimensions before rendering. The tooltip knows its exact size via pure-JS font metrics, so it appears at the correct position on the very first frame."),
+          h("br"),
+          h("p", null, "No DOM measurement of the tooltip element. No repositioning flash. No layout shift."),
+        ),
+      );
+    }
+
+    createRoot(document.getElementById("root")).render(h(App));
+  </script>
+</body>
+</html>
